@@ -176,3 +176,12 @@ Reading the numbers:
 6. **Weight.** The home page carries about +60 to +90 KB of hero bytes; lookbook and journal pages on phones fetch the concept images at first load.
 7. **Fidelity.** The images are not model-exact and finishes are unverified (§4), which is why none is on a product page. If the owner wants a product-page lifestyle thumbnail, the closest candidate is Sidra; that would need an explicit decision and a caption like the journal one.
 8. **Device coverage.** Testing used headless Chromium with software WebGL only.
+
+## 12. Branch and baseline verification (re-run before owner review)
+
+- Repository: `i-chehab/iyc-demo-furniture` (`origin` = `https://github.com/i-chehab/iyc-demo-furniture`).
+- Original starting branch: `claude/adoring-newton-jq86au`. After `git fetch --prune origin` its tip is still `df8ffce`, so no newer commits exist that this work would miss. The only other remote branch, `claude/inspiring-pascal-riyuq6`, is at `fd34fa8`, an older ancestor of the baseline.
+- Required baseline: `df8ffcea8a382028ea3ab3f5b13f27235998a68c`.
+- `git merge-base --is-ancestor df8ffce… HEAD`: **PASS**. The branch is exactly one commit (the integration) ahead of the baseline. No correction, recovery branch, rebase, reset or force-push was needed.
+- Preservation check against the baseline: 0 files deleted or renamed; all 13 page routes present; no change to existing tests, Playwright config, `package.json`, lockfile, `next.config.ts`, `src/three/*`, configurator/stage/fallback components, catalogue, products, shortlist/store, OG images or any CGI file in `public/media/`; media manifest has additions only.
+- Pipeline re-run from a clean `out/` and `.next/`: frozen install, lint, typecheck and build pass. Playwright: 93 passed, 17 skipped, 0 failed. The existing specs pass 73 tests (configurator 22, routes 33, site 18), the same as the baseline's 73; `media.spec.ts` passes 20.
