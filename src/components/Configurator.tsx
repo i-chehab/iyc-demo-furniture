@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { FABRICS, ITEM_IDS, LAYOUTS, LIGHTS, PRESETS, RUGS, WOODS, byId, type Locale } from "@/lib/catalog";
 import { fmtNum, t } from "@/lib/i18n";
-import { ROTATE_STEP, STEP_CM, STEP_LARGE_CM, defaultConfig, encodeConfig } from "@/lib/state";
+import { ROTATE_STEP, STEP_CM, STEP_LARGE_CM, defaultConfig, encodeConfig, referenceCode } from "@/lib/state";
+import { shortlist } from "@/lib/shortlist";
+import { s as site } from "@/lib/site";
 import { shareUrl, store, useStore } from "@/lib/store";
-import { IconArrow, IconLink, IconReset, IconRotate } from "./Icons";
+import { IconArrow, IconBag, IconLink, IconReset, IconRotate } from "./Icons";
 import { PlanView } from "./PlanView";
 import { Stage } from "./Stage";
 
@@ -24,7 +26,7 @@ function Chip({ name, value, checked, onChange, label, swatch, testid }: { name:
 
 const fabricSwatch = (c: string) => `radial-gradient(circle at 35% 30%, color-mix(in srgb, ${c} 70%, white), ${c} 60%, color-mix(in srgb, ${c} 80%, black))`;
 
-export function Configurator({ locale }: { locale: Locale }) {
+export function Configurator({ locale, head }: { locale: Locale; head?: ReactNode }) {
   const d = t(locale);
   const uid = useId();
   const config = useStore((s) => s.config);
@@ -77,6 +79,15 @@ export function Configurator({ locale }: { locale: Locale }) {
     }
   };
 
+  const saveRoom = () => {
+    const c = store.get().config;
+    const r = shortlist.saveRoom(encodeConfig(c), referenceCode(c));
+    const m = site(locale).planner;
+    const text = r === "added" ? m.saved : r === "exists" ? m.exists : m.full;
+    setToast(text);
+    announce(text);
+  };
+
   const reset = () => {
     store.applyPreset(config.preset, d.cfg.resetDone);
     setToast(d.cfg.resetDone);
@@ -89,17 +100,19 @@ export function Configurator({ locale }: { locale: Locale }) {
   }, [toast]);
 
   return (
-    <section id="configurator" className="cfg-section" aria-labelledby={`${uid}-title`}>
+    <section id="configurator" className="cfg-section" aria-labelledby={head ? "page-title" : `${uid}-title`}>
       <div className="wrap">
-        <div className="cfg-head">
-          <div>
-            <p className="eyebrow">{d.cfg.eyebrow}</p>
-            <h2 id={`${uid}-title`} className="display" style={{ fontSize: "clamp(36px,4.6vw,64px)" }}>
-              {d.cfg.title}
-            </h2>
-            <p className="lede">{d.cfg.intro}</p>
+        {head ?? (
+          <div className="cfg-head">
+            <div>
+              <p className="eyebrow">{d.cfg.eyebrow}</p>
+              <h2 id={`${uid}-title`} className="display" style={{ fontSize: "clamp(36px,4.6vw,64px)" }}>
+                {d.cfg.title}
+              </h2>
+              <p className="lede">{d.cfg.intro}</p>
+            </div>
           </div>
-        </div>
+        )}
 
         <div className="cfg">
           <Stage locale={locale} />
@@ -309,6 +322,9 @@ export function Configurator({ locale }: { locale: Locale }) {
               </button>
               <button type="button" className="btn btn-sm btn-solid" onClick={share} data-testid="share">
                 <IconLink /> {d.cfg.share}
+              </button>
+              <button type="button" className="btn btn-sm" onClick={saveRoom} data-testid="save-room">
+                <IconBag /> {site(locale).planner.save}
               </button>
               <a className="btn btn-sm" href="#inquiry">
                 {d.cfg.inquire}

@@ -16,7 +16,7 @@ export function trackErrors(page: Page) {
   return errors;
 }
 
-export async function openConfigurator(page: Page, path = "/en/") {
+export async function openConfigurator(page: Page, path = "/en/planner/") {
   await page.goto(path);
   await page.waitForFunction(() => !!document.documentElement.dataset.stage, null, { timeout: 60_000 });
 }
@@ -42,4 +42,15 @@ export async function pick(page: Page, testid: string) {
   await input.scrollIntoViewIfNeeded();
   await input.check({ force: true });
   await expect(input).toBeChecked();
+}
+
+/** Use the header language link, or the one inside the mobile menu when the header one is hidden. */
+export async function switchLocale(page: Page) {
+  const direct = page.getByTestId("lang-switch");
+  if (await direct.isVisible()) {
+    await direct.click();
+    return;
+  }
+  await page.getByTestId("menu-button").click();
+  await page.getByTestId("lang-switch-menu").click();
 }

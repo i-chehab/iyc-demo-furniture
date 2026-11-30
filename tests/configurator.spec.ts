@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { openConfigurator, pick, positions, state, tab, trackErrors } from "./helpers";
+import { openConfigurator, pick, positions, state, switchLocale, tab, trackErrors } from "./helpers";
 
 const PRESETS = ["courtyard", "gallery", "majlis"];
 const FABRICS = ["chalk", "sand", "olive", "clay", "charcoal"];
@@ -152,7 +152,7 @@ test.describe("configurator", () => {
   });
 
   test("reset restores the preset defaults", async ({ page }) => {
-    await openConfigurator(page, "/en/?room=gallery");
+    await openConfigurator(page, "/en/planner/?room=gallery");
     const initial = (await page.getByTestId("state").textContent())!;
     await tab(page, "materials");
     await pick(page, "fabric-clay");
@@ -165,7 +165,7 @@ test.describe("configurator", () => {
 
   test("URL roundtrip restores controls; tampered values are clamped", async ({ page }) => {
     const q = "room=majlis&fabric=clay&wood=ash&rug=sage&light=morning&sofa=2&view=top&at=200.100.0_300.250.0_400.300.90_320.270.0_100.60.0";
-    await openConfigurator(page, `/en/?${q}`);
+    await openConfigurator(page, `/en/planner/?${q}`);
     const s = await state(page);
     expect(s.toString()).toBe(q);
     await expect(page.getByTestId("preset-majlis")).toBeChecked();
@@ -175,7 +175,7 @@ test.describe("configurator", () => {
     await expect(page.locator("input[name=view][value=top]")).toBeChecked();
     expect(page.url()).toContain(q);
 
-    await openConfigurator(page, "/en/?room=courtyard&fabric=nope&at=99999.-50.7_1.1.1");
+    await openConfigurator(page, "/en/planner/?room=courtyard&fabric=nope&at=99999.-50.7_1.1.1");
     const t = await state(page);
     expect(t.get("fabric")).toBe("chalk");
     const p = await positions(page);
@@ -205,15 +205,15 @@ test.describe("configurator", () => {
     await pick(page, "fabric-charcoal");
     await pick(page, "wood-walnut");
     const before = await page.getByTestId("state").textContent();
-    await page.getByTestId("lang-switch").click();
-    await page.waitForURL(/\/ar\//);
+    await switchLocale(page);
+    await page.waitForURL(/\/ar\/planner\//);
     await page.waitForFunction(() => !!document.documentElement.dataset.stage);
     await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
     await expect(page.locator("html")).toHaveAttribute("lang", "ar");
     expect(await page.getByTestId("state").textContent()).toBe(before);
     await expect(page.getByTestId("summary")).toContainText("فحمي");
-    await page.getByTestId("lang-switch").click();
-    await page.waitForURL(/\/en\//);
+    await switchLocale(page);
+    await page.waitForURL(/\/en\/planner\//);
     await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
   });
 });

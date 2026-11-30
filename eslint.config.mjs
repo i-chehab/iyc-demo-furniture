@@ -11,7 +11,7 @@ const config = [
     },
   },
   {
-    ignores: ["node_modules/**", ".next/**", "out/**", "test-results/**", "playwright-report/**", "next-env.d.ts", "renders-raw/**"],
+    ignores: ["node_modules/**", ".next/**", "out/**", "test-results/**", "playwright-report/**", "next-env.d.ts", "renders-raw/**", ".claude/**"],
   },
 ];
 

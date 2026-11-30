@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import type { ItemId } from "./catalog";
+import { notifyUrl } from "./url";
 import { clampAll, clampPlacement, decodeConfig, defaultConfig, encodeConfig, type Config } from "./state";
 
 export interface StoreState {
@@ -41,6 +42,7 @@ function writeUrl(c: Config) {
     .join("");
   const url = `${window.location.pathname}?${encodeConfig(c)}${extra}${window.location.hash}`;
   window.history.replaceState(window.history.state, "", url);
+  notifyUrl();
 }
 
 export const store = {
@@ -117,5 +119,5 @@ export function useStore<T>(selector: (s: StoreState) => T): T {
 
 export function shareUrl(locale: string): string {
   if (typeof window === "undefined") return "";
-  return `${window.location.origin}/${locale}/?${encodeConfig(state.config)}`;
+  return `${window.location.origin}/${locale}/planner/?${encodeConfig(state.config)}`;
 }

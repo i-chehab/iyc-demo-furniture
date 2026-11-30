@@ -11,3 +11,6 @@ renders-raw/
 .env*
 !.env.example
 .DS_Store
+
+# agent worktrees
+.claude/

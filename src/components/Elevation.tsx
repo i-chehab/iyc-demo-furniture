@@ -1,15 +1,12 @@
-"use client";
-
-import { FABRICS, LAYOUTS, PRODUCTS, RUGS, WOODS, byId, footprint, type ItemId, type Locale } from "@/lib/catalog";
-import { fmtNum, t } from "@/lib/i18n";
-import { useStore } from "@/lib/store";
+import { FABRICS, RUGS, WOODS, byId, footprint, type ItemId, type Locale } from "@/lib/catalog";
+import { fmtNum } from "@/lib/i18n";
 import type { Config } from "@/lib/state";
 
 const LINE = "#e8dccb";
 const DIM = "#d9a27f";
 
 /** Front-elevation line drawing with overall width and height dimensions. */
-function Drawing({ id, c, locale }: { id: ItemId; c: Config; locale: Locale }) {
+export function Elevation({ id, c, locale }: { id: ItemId; c: Pick<Config, "layout" | "fabric" | "wood" | "rug">; locale: Locale }) {
   const f = footprint(id, c.layout);
   const W = f.w;
   const H = f.h;
@@ -104,76 +101,5 @@ function Drawing({ id, c, locale }: { id: ItemId; c: Config; locale: Locale }) {
         {fmtNum(locale, H)}
       </text>
     </svg>
-  );
-}
-
-export function Collection({ locale }: { locale: Locale }) {
-  const d = t(locale);
-  const config = useStore((s) => s.config);
-  const finish = (id: ItemId) => {
-    const fab = byId(FABRICS, config.fabric).name[locale];
-    const wd = byId(WOODS, config.wood).name[locale];
-    switch (id) {
-      case "sofa":
-        return `${byId(LAYOUTS, config.layout).name[locale]} · ${fab} · ${wd}`;
-      case "chair":
-        return `${fab} · ${wd}`;
-      case "table":
-      case "lamp":
-        return wd;
-      case "rug":
-        return byId(RUGS, config.rug).name[locale];
-    }
-  };
-  return (
-    <section id="collection" className="section collection" aria-labelledby="col-title">
-      <div className="wrap">
-        <div className="section-head">
-          <div>
-            <p className="eyebrow">{d.collection.eyebrow}</p>
-            <h2 id="col-title" className="display">
-              {d.collection.title}
-            </h2>
-          </div>
-          <p className="lede">{d.collection.intro}</p>
-        </div>
-        <div className="products">
-          {PRODUCTS.map((p) => {
-            const f = footprint(p.id, config.layout);
-            return (
-              <article key={p.id} className={`product${p.id === "sofa" ? " feature" : ""}`} data-testid={`product-${p.id}`}>
-                <div className="drawing">
-                  <Drawing id={p.id} c={config} locale={locale} />
-                </div>
-                <div>
-                  <span className="kind">{p.kind[locale]}</span>
-                  <h3>{p.name[locale]}</h3>
-                </div>
-                <p>{p.body[locale]}</p>
-                <ul>
-                  {p.details.map((x) => (
-                    <li key={x.en}>{x[locale]}</li>
-                  ))}
-                </ul>
-                <dl>
-                  <dt>{d.collection.dims}</dt>
-                  <dd>
-                    <bdi dir="ltr">
-                      {fmtNum(locale, f.w)} × {fmtNum(locale, f.d)} × {fmtNum(locale, f.h)}
-                    </bdi>{" "}
-                    {d.cm}
-                  </dd>
-                  <dt>{d.collection.finish}</dt>
-                  <dd>{finish(p.id)}</dd>
-                </dl>
-              </article>
-            );
-          })}
-        </div>
-        <p className="note muted">
-          {d.cfg.illustrative} {d.collection.noStock}
-        </p>
-      </div>
-    </section>
   );
 }

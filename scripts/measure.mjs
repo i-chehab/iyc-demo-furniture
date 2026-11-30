@@ -58,8 +58,8 @@ async function collect(path) {
 }
 
 try {
-  const flat = await collect("/en/?gl=0");
-  const full = await collect("/en/");
+  const flat = await collect("/en/planner/?gl=0");
+  const full = await collect("/en/planner/");
   const js = (set) => [...set].filter((u) => u.endsWith(".js"));
   const initial = js(flat.urls);
   const deferred = js(full.urls).filter((u) => !initial.includes(u));
@@ -69,30 +69,52 @@ try {
   const cS = sum(css.map((u) => sizes(join(OUT, u))));
   const fonts = [...full.urls].filter((u) => u.endsWith(".woff2"));
   const fS = sum(fonts.map((u) => sizes(join(OUT, u))));
-  const html = sizes(join(OUT, "en/index.html"));
+  const html = sizes(join(OUT, "en/planner/index.html"));
 
   console.log("== Transfer sizes (computed from out/) ==");
   console.log(`Initial JS (${initial.length} files):  raw ${kb(iS.raw)} · gzip ${kb(iS.gz)} · brotli ${kb(iS.br)}`);
   console.log(`Deferred 3D JS (${deferred.length} files): raw ${kb(dS.raw)} · gzip ${kb(dS.gz)} · brotli ${kb(dS.br)}`);
   for (const u of deferred) console.log(`   ${u}  gzip ${kb(sizes(join(OUT, u)).gz)}`);
-  console.log(`CSS (${css.length}): gzip ${kb(cS.gz)} · HTML /en/: raw ${kb(html.raw)} gzip ${kb(html.gz)}`);
-  console.log(`Fonts requested on /en/ (${fonts.length}): ${kb(fS.raw)} (woff2, already compressed)`);
-  console.log("\n== Images in public/ ==");
-  let imgTotal = 0;
-  for (const dir of ["renders", "."]) {
-    for (const f of readdirSync(resolve(ROOT, "public", dir))) {
-      const p = resolve(ROOT, "public", dir, f);
-      if (statSync(p).isFile() && /\.(jpg|png|svg)$/.test(f)) {
-        imgTotal += statSync(p).size;
-        console.log(`   ${join(dir, f)}  ${kb(statSync(p).size)}`);
-      }
-    }
+  console.log(`CSS (${css.length}): gzip ${kb(cS.gz)} · HTML /en/planner/: raw ${kb(html.raw)} gzip ${kb(html.gz)}`);
+  console.log(`Fonts requested on /en/planner/ (${fonts.length}): ${kb(fS.raw)} (woff2, already compressed)`);
+  console.log("\n== Media in public/media (all formats and widths on disk) ==");
+  let total = 0;
+  const byExt = {};
+  for (const f of readdirSync(resolve(ROOT, "public/media"))) {
+    const n = statSync(resolve(ROOT, "public/media", f)).size;
+    total += n;
+    const ext = f.split(".").pop();
+    byExt[ext] = (byExt[ext] ?? 0) + n;
   }
-  console.log(`   total ${kb(imgTotal)}`);
+  console.log(`   total ${kb(total)} · ${Object.entries(byExt).map(([k, v]) => `${k} ${kb(v)}`).join(" · ")}`);
+
+  console.log("\n== Page weight as requested by Chromium (images are pre-compressed; JS/CSS gzip -9) ==");
+  for (const [label, path, vp] of [
+    ["/en/ desktop 1366", "/en/", { width: 1366, height: 900 }],
+    ["/en/ mobile 412", "/en/", { width: 412, height: 915, isMobile: true, dpr: 2.625 }],
+    ["/en/collection/ desktop", "/en/collection/", { width: 1366, height: 900 }],
+    ["/en/collection/riwaq-three-seat/ desktop", "/en/collection/riwaq-three-seat/", { width: 1366, height: 900 }],
+  ]) {
+    const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, isMobile: !!vp.isMobile, deviceScaleFactor: vp.dpr ?? 1 });
+    const page = await ctx.newPage();
+    const urls = new Set();
+    page.on("request", (r) => urls.add(new URL(r.url()).pathname));
+    await page.goto(`http://localhost:${PORT}${path}`, { waitUntil: "networkidle" });
+    await page.waitForTimeout(400);
+    const list = [...urls].filter((u) => !u.endsWith("/"));
+    const file = (u) => join(OUT, u);
+    const img = list.filter((u) => /\.(avif|webp|jpg|png|svg)$/.test(u));
+    const js2 = list.filter((u) => u.endsWith(".js"));
+    const imgBytes = img.reduce((a, u) => a + statSync(file(u)).size, 0);
+    const jsGz = js2.reduce((a, u) => a + sizes(file(u)).gz, 0);
+    console.log(`   ${label}: initial view images ${img.length} files ${kb(imgBytes)} · JS ${js2.length} files gzip ${kb(jsGz)}`);
+    for (const u of img) console.log(`      ${u} ${kb(statSync(file(u)).size)}`);
+    await ctx.close();
+  }
   console.log("\n== Models ==\n   No model files: all geometry is generated in code at runtime (0 KB downloaded).");
   console.log("\n== Timings (headless Chromium, SwiftShader software GL, this container) ==");
-  console.log(`   /en/?gl=0  load ${flat.tLoad} ms · fallback ready ${flat.tStage} ms · LCP ${flat.lcp ?? "n/a"} ms`);
-  console.log(`   /en/       load ${full.tLoad} ms · 3D first frame ${full.tStage} ms · LCP ${full.lcp ?? "n/a"} ms`);
+  console.log(`   /en/planner/?gl=0  load ${flat.tLoad} ms · fallback ready ${flat.tStage} ms · LCP ${flat.lcp ?? "n/a"} ms`);
+  console.log(`   /en/planner/       load ${full.tLoad} ms · 3D first frame ${full.tStage} ms · LCP ${full.lcp ?? "n/a"} ms`);
   if (full.info) console.log(`   renderer: ${full.info.calls} draw calls · ${full.info.triangles} triangles · ${full.info.textures} textures · ${full.info.geometries} geometries`);
 } finally {
   await browser.close();
