@@ -20,6 +20,18 @@ A bilingual (English / Arabic, RTL) editorial site for a contemporary furniture 
 - pnpm 10 (`corepack enable` or `npm i -g pnpm@10.28.0`)
 - For tests and image scripts: Playwright's Chromium (`pnpm exec playwright install chromium` if it isn't already on your machine)
 
+## One-step local setup
+
+`scripts/local-setup.sh` (macOS, Linux, Git Bash) and `scripts/local-setup.ps1` (Windows PowerShell) clone the repo, or fetch and fast-forward an existing clone. They then install dependencies, build, and serve on http://localhost:4175/en/. Because the repo is private, git must already be signed in to GitHub. Options: `--check` / `-Check` (lint and typecheck), `--test` / `-Test` (Playwright), `--dev` / `-Dev`, `--no-start` / `-NoStart`, `--dir`, `--branch`, `--port` and `--ssh`. If the folder has uncommitted changes, the scripts stop rather than overwrite them.
+
+```bash
+bash local-setup.sh
+```
+
+```powershell
+powershell -ExecutionPolicy Bypass -File local-setup.ps1
+```
+
 ## Commands
 
 ```bash
