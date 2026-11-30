@@ -15,7 +15,7 @@ set -euo pipefail
 
 REPO_HTTPS="https://github.com/i-chehab/iyc-demo-furniture.git"
 REPO_SSH="git@github.com:i-chehab/iyc-demo-furniture.git"
-BRANCH="claude/inspiring-pascal-riyuq6"
+BRANCH="claude/adoring-newton-jq86au"
 DIR="iyc-demo-furniture"
 PORT=4175
 USE_SSH=0 CHECK=0 TEST=0 DEV=0 START=1

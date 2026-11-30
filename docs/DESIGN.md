@@ -2,7 +2,18 @@
 
 ## Identity
 
-**Sahn** (صحن) is the open courtyard at the centre of a traditional house. This fictional studio designs furniture the way a courtyard organises a home, around a calm centre. The site is aimed at trade audiences (furniture retailers, interior designers, fit-out companies), so it reads as an architectural monograph rather than a shop: large serif headlines, plaster-toned paper, measured drawings and real dimensions-as-modelled.
+**Sahn** (صحن) is the open courtyard at the centre of a traditional house. This fictional studio designs furniture the way a courtyard organises a home, around a calm centre. Version 2 presents it as a premium furniture and interiors business rather than a tool: a full-bleed lifestyle hero, an editorial catalogue, a material library, a lookbook, a design service and a journal, with the 3D planner as one signature feature on its own route. The tone stays architectural: large serif headlines, plaster-toned paper, measured drawings and dimensions-as-modelled.
+
+## Site structure (v2)
+
+- **Customer journey.** Home leads to the collection, then a product, where you pick a finish and either shortlist it or plan it in a room. The planner can save a room to the shortlist. The shortlist (with the sample bag) feeds a brief on the inquiry page, which links to iyc.global. Every step is a real route with a direct URL, and state that matters (filters, finish, planner configuration) is in the query string.
+- **Catalogue scope.** Only the five pieces that are actually modelled appear: Riwaq in three layouts, Sidra, Falaj, Wadi and Qamar. Three sets are composed from them. No bedroom or dining ranges are invented.
+- **Navigation.**
+  - Seven primary links with `aria-current` active states.
+  - A shortlist counter, a same-page language switch and an Inquire button.
+  - Below 1240px the links move into a disclosure drawer (Escape closes it and returns focus to the button). Breadcrumbs on all inner pages.
+- **Imagery.** Every image is a CGI still rendered from the same models, labelled CGI where it appears, and served as local AVIF/WebP/JPEG with intrinsic sizes (`src/components/Media.tsx`). Only the LCP image of a page loads eagerly with high fetch priority. `docs/IMAGE_BRIEFS.md` specifies the photography that would replace it.
+- **Local-only data.** The shortlist, sample bag and saved rooms use guarded `localStorage`, falling back to memory. There are no forms or network submissions.
 
 A bilingual disclosure bar sits at the top of every page, and the footer repeats it in both languages. Every CGI image carries a "CGI" tag and a caption saying it is not a photograph.
 
@@ -64,7 +75,8 @@ Material colours come from the catalogue (`src/lib/catalog.ts`). The same values
 
 ## Honesty constraints
 
-- No prices, stock, lead times, testimonials, client logos or claimed outcomes.
+- No prices, stock, lead times, testimonials, client logos, showroom address, team, founding story or claimed outcomes.
+- Journal advice is phrased as general rules of thumb and carries a "not advice for your room" note.
 - Dimensions are labelled as illustrative model dimensions wherever they appear.
 - Reference codes are labelled fictional.
 - The CTA is a plain external link to iyc.global. There are no forms and nothing is submitted.

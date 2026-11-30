@@ -2026,11 +2026,13 @@ html[dir="rtl"] .filter-group select {
 .pdp {
   display: grid;
   grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  grid-template-areas: "gallery info" "drawing info";
   gap: clamp(24px, 4vw, 64px);
   align-items: start;
   padding-top: 12px;
 }
 .pdp-gallery {
+  grid-area: gallery;
   display: grid;
   gap: 14px;
 }
@@ -2074,6 +2076,7 @@ html[dir="rtl"] .filter-group select {
   object-fit: cover;
 }
 .pdp-drawing {
+  grid-area: drawing;
   margin: 0;
   background: var(--walnut);
   padding: 18px;
@@ -2089,6 +2092,8 @@ html[dir="rtl"] .filter-group select {
   margin-top: 8px;
 }
 .pdp-info {
+  grid-area: info;
+  align-self: start;
   position: sticky;
   top: calc(var(--header-h) + 16px);
 }
@@ -2207,13 +2212,10 @@ html[lang="ar"] .spec dd {
 @media (max-width: 960px) {
   .pdp {
     grid-template-columns: 1fr;
+    grid-template-areas: "gallery" "info" "drawing";
   }
   .pdp-info {
     position: static;
-    order: -1;
-  }
-  .pdp-gallery {
-    order: 0;
   }
 }
 

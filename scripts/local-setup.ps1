@@ -11,7 +11,7 @@
 # (Git Credential Manager, GitHub CLI login, or an SSH key with -Ssh).
 param(
   [string]$Dir = "iyc-demo-furniture",
-  [string]$Branch = "claude/inspiring-pascal-riyuq6",
+  [string]$Branch = "claude/adoring-newton-jq86au",
   [int]$Port = 4175,
   [switch]$Ssh, [switch]$Check, [switch]$Test, [switch]$Dev, [switch]$NoStart
 )

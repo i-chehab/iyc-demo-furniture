@@ -93,13 +93,14 @@ export function ProductView({ p, locale }: { p: Product; locale: Locale }) {
             ))}
           </div>
         )}
-        {p.piece && (
-          <figure className="pdp-drawing">
-            <Elevation id={p.piece} c={{ layout: p.layout ?? "3", fabric: finish.fabric ?? "chalk", wood: finish.wood ?? "oak", rug: finish.rug ?? "oat" }} locale={locale} />
-            <figcaption>{dp.drawing} — {dp.dimsNote}</figcaption>
-          </figure>
-        )}
       </div>
+
+      {p.piece && (
+        <figure className="pdp-drawing">
+          <Elevation id={p.piece} c={{ layout: p.layout ?? "3", fabric: finish.fabric ?? "chalk", wood: finish.wood ?? "oak", rug: finish.rug ?? "oat" }} locale={locale} />
+          <figcaption>{dp.drawing} — {dp.dimsNote}</figcaption>
+        </figure>
+      )}
 
       <div className="pdp-info">
         <p className="kind">{p.parts ? d.collection.setOf(p.parts.length) : d.collection.categories[p.category]}</p>
