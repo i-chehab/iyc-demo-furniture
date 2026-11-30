@@ -71,7 +71,11 @@ pnpm test           # Playwright: desktop + mobile projects against ./out (run p
 Asset and report scripts (run after `pnpm build`):
 
 ```bash
-pnpm gen:renders    # re-render the CGI stills into public/media (AVIF/WebP/JPEG) and the OG images
+pnpm gen:renders    # re-render the CGI stills into renders-raw/ (git-ignored) and the OG images
+```
+
+```bash
+pnpm gen:media      # encode renders-raw/ into public/media (AVIF/WebP/JPEG) + src/lib/media-manifest.json
 ```
 
 ```bash
