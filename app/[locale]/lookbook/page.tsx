@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CgiFigure } from "@/components/Media";
+import { AiFigure, CgiFigure } from "@/components/Media";
 import { Breadcrumbs, PageHead } from "@/components/PageBits";
 import { PRESETS, byId } from "@/lib/catalog";
 import { LOOKBOOK } from "@/lib/editorial";
@@ -44,6 +44,7 @@ export default async function LookbookPage({ params }: LocaleParams) {
               <Link className="btn btn-clay" href={`${href(locale, "planner")}?${e.query}`} data-testid={`look-open-${e.image}`}>
                 {d.lookbook.open}
               </Link>
+              {e.concept && <AiFigure name={e.concept.image} alt={e.concept.alt[locale]} caption={e.concept.caption[locale]} tag={d.aiTag} note={d.aiNote} sizes="(max-width: 960px) 100vw, 34vw" className="look-concept" />}
             </div>
           </article>
         ))}

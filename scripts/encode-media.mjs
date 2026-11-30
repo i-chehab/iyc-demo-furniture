@@ -39,6 +39,12 @@ let total = 0;
 for (const f of files.sort()) {
   const name = basename(f, ".png");
   if (only && !only.some((re) => re.test(name))) continue;
+  // editorial-* keys are AI-generated concept images encoded by scripts/encode-editorial.mjs from
+  // hash-checked owner originals; a render must never overwrite them
+  if (name.startsWith("editorial-")) {
+    console.warn(`! skipped ${f}: editorial-* names are reserved for scripts/encode-editorial.mjs`);
+    continue;
+  }
   const src = resolve(RAW, f);
   const meta = await sharp(src).metadata();
   const top = Math.min(meta.width, MAX);

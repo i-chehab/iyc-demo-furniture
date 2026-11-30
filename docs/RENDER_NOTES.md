@@ -1,6 +1,6 @@
 # Render notes — Sahn Atelier CGI stills
 
-Every image in `public/media/` is a **CGI still rendered from this site's own real-time three.js scene**. The same procedural models, textures and lights drive the room planner. Nothing was photographed, downloaded, licensed or made by an image-generation service. The site must keep labelling these images as CGI. They are not photographs of real products or rooms.
+Every image in `public/media/` except the `editorial-*` files is a **CGI still rendered from this site's own real-time three.js scene**. (The `editorial-*` files are owner-supplied AI-generated concept images; see `docs/IMAGE_INTEGRATION_REPORT.md`. `pnpm gen:media` skips that prefix.) The same procedural models, textures and lights drive the room planner. Nothing was photographed, downloaded, licensed or made by an image-generation service. The site must keep labelling these images as CGI. They are not photographs of real products or rooms.
 
 Why this approach:
 

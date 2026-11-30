@@ -2,6 +2,8 @@
 
 ## Why these briefs exist
 
+> **Update (editorial image integration):** the owner later supplied five AI-generated concept images, now used in separately labelled editorial placements (`editorial-*` keys). They do **not** fulfil the shots below: they are not model-exact and are below the minimum sizes listed here (largest is 1586 × 992). The CGI keys in this table are unchanged. See `docs/IMAGE_INTEGRATION_REPORT.md`.
+
 Every image on the site is **CGI** rendered from the site's own three.js models (`scripts/render-stills.mjs`) and labelled as CGI wherever it appears. That keeps the furniture shown identical to the furniture you can arrange in the planner, but the renders are real-time rasterised stills. They do not have the light transport, fabric micro-detail or lens character of photography.
 
 Two other routes were checked during this delivery and not used:

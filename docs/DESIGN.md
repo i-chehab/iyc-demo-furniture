@@ -12,10 +12,10 @@
   - Seven primary links with `aria-current` active states.
   - A shortlist counter, a same-page language switch and an Inquire button.
   - Below 1240px the links move into a disclosure drawer (Escape closes it and returns focus to the button). Breadcrumbs on all inner pages.
-- **Imagery.** Every image is a CGI still rendered from the same models, labelled CGI where it appears, and served as local AVIF/WebP/JPEG with intrinsic sizes (`src/components/Media.tsx`). Only the LCP image of a page loads eagerly with high fetch priority. `docs/IMAGE_BRIEFS.md` specifies the photography that would replace it.
+- **Imagery.** Product, material and planner images are CGI stills rendered from the same models, labelled CGI where they appear. Five editorial placements use owner-supplied AI-generated concept images under separate `editorial-*` keys, labelled “AI concept” / «تصوّر بالذكاء الاصطناعي» (`AiFigure` in `src/components/Media.tsx`; see `docs/IMAGE_INTEGRATION_REPORT.md`). All are served as local AVIF/WebP/JPEG with intrinsic sizes (`src/components/Media.tsx`). Only the LCP image of a page loads eagerly with high fetch priority. `docs/IMAGE_BRIEFS.md` specifies the photography that would replace it.
 - **Local-only data.** The shortlist, sample bag and saved rooms use guarded `localStorage`, falling back to memory. There are no forms or network submissions.
 
-A bilingual disclosure bar sits at the top of every page, and the footer repeats it in both languages. Every CGI image carries a "CGI" tag and a caption saying it is not a photograph.
+A bilingual disclosure bar sits at the top of every page, and the footer repeats it in both languages. Every CGI image carries a "CGI" tag and a caption saying it is not a photograph; every AI concept image carries an "AI concept" tag and a caption saying it is not a photograph, not an exact render and not a real project.
 
 ## Palette
 

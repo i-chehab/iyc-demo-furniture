@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CgiFigure, mediaJpg } from "@/components/Media";
+import { AiFigure, CgiFigure, mediaJpg } from "@/components/Media";
 import { Breadcrumbs } from "@/components/PageBits";
 import { ARTICLES, articleBySlug } from "@/lib/editorial";
 import { LOCALES, isLocale } from "@/lib/i18n";
@@ -64,7 +64,11 @@ export default async function ArticlePage({ params }: Params) {
                   </p>
                 );
               case "figure":
-                return <CgiFigure key={i} name={b.image} alt={b.alt[locale]} caption={b.caption[locale]} note={d.cgiNote} />;
+                return b.ai ? (
+                  <AiFigure key={i} name={b.image} alt={b.alt[locale]} caption={b.caption[locale]} tag={d.aiTag} note={d.aiNote} sizes="(max-width: 760px) 100vw, 680px" />
+                ) : (
+                  <CgiFigure key={i} name={b.image} alt={b.alt[locale]} caption={b.caption[locale]} note={d.cgiNote} />
+                );
             }
           })}
           <ul className="article-links">

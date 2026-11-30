@@ -59,6 +59,22 @@ export function Media({
   );
 }
 
+/**
+ * A captioned AI-generated editorial concept image (`editorial-*` media keys).
+ * Always lazy: these never are the LCP image of a page except the home hero, which uses <Media> directly.
+ */
+export function AiFigure({ name, alt, caption, sizes, className, tag, note }: { name: string; alt: string; caption?: string; sizes?: string; className?: string; tag: string; note: string }) {
+  return (
+    <figure className={`ed-fig${className ? ` ${className}` : ""}`} data-provenance="ai-concept">
+      <Media name={name} alt={alt} sizes={sizes} testid={`ai-${name}`} />
+      <figcaption className="caption">
+        <span className="tag tag-ai">{tag}</span>
+        <span>{caption ? `${caption} — ${note}` : note}</span>
+      </figcaption>
+    </figure>
+  );
+}
+
 /** A captioned CGI figure. */
 export function CgiFigure({ name, alt, caption, sizes, priority, className, note }: { name: string; alt: string; caption?: string; sizes?: string; priority?: boolean; className?: string; note: string }) {
   return (

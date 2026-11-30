@@ -25,7 +25,7 @@ export default async function Home({ params }: LocaleParams) {
   return (
     <>
       <section className="home-hero" aria-labelledby="page-title">
-        <Media name="hero-living" alt={h.heroAlt} sizes="100vw" priority className="home-hero-img" />
+        <Media name="editorial-hero-living" alt={h.heroAlt} sizes="100vw" priority className="home-hero-img" testid="hero-image" />
         <div className="home-hero-copy">
           <div className="wrap">
             <p className="eyebrow">{h.eyebrow}</p>
@@ -43,8 +43,8 @@ export default async function Home({ params }: LocaleParams) {
             </div>
           </div>
         </div>
-        <p className="home-hero-note">
-          <span className="tag">CGI</span> {d.cgiNote}
+        <p className="home-hero-note" data-testid="hero-note">
+          <span className="tag tag-ai">{d.aiTag}</span> {d.aiNote}
         </p>
       </section>
 

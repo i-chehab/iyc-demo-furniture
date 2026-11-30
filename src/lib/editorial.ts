@@ -84,8 +84,8 @@ export const SERVICE = {
     {
       q: { en: "Can I see the pieces in person?", ar: "هل يمكنني رؤية القطع شخصيًا؟" },
       a: {
-        en: "No physical pieces or showroom exist. Every image is CGI rendered from the models in this repository.",
-        ar: "لا توجد قطع فعلية ولا صالة عرض. كل صورة مولَّدة حاسوبيًا من النماذج الموجودة في هذا المستودع.",
+        en: "No physical pieces or showroom exist. Product and room-planner images are CGI rendered from the models in this repository; a few editorial images are AI-generated concepts and are labelled as such.",
+        ar: "لا توجد قطع فعلية ولا صالة عرض. صور المنتجات ومخطِّط الغرف مولَّدة حاسوبيًا من النماذج الموجودة في هذا المستودع، وبعض الصور التحريرية تصوّرات مولَّدة بالذكاء الاصطناعي وموسومة بذلك.",
       },
     },
   ],
@@ -127,8 +127,8 @@ export const STUDIO: { h: L10n; p: L10n[] }[] = [
     h: { en: "What this site is", ar: "ما هذا الموقع" },
     p: [
       {
-        en: "Sahn Atelier is a fictional studio created by IYC to show how a furniture and interiors business could present a collection, a material library and a room planner online. There is no team, history, workshop or client list to report, so none is invented here. Every image is CGI rendered from this site's own 3D models.",
-        ar: "«أتيليه صحن» استوديو خيالي أنشأته IYC لإظهار كيف يمكن لعلامة أثاث وتصميم داخلي أن تعرض مجموعتها ومكتبة خاماتها ومخطِّط غرفها على الإنترنت. لا يوجد فريق أو تاريخ أو ورشة أو قائمة عملاء لنرويها، لذلك لم نختلق شيئًا منها. وكل صورة هنا مولَّدة حاسوبيًا من نماذج الموقع ثلاثية الأبعاد.",
+        en: "Sahn Atelier is a fictional studio created by IYC to show how a furniture and interiors business could present a collection, a material library and a room planner online. There is no team, history, workshop or client list to report, so none is invented here. Product, material and room-planner images are CGI rendered from this site's own 3D models. A few editorial images (the home page opening image, two lookbook mood images and two journal illustrations) are AI-generated concepts, labelled where they appear: they are not photographs, not exact renders of these pieces and not real projects.",
+        ar: "«أتيليه صحن» استوديو خيالي أنشأته IYC لإظهار كيف يمكن لعلامة أثاث وتصميم داخلي أن تعرض مجموعتها ومكتبة خاماتها ومخطِّط غرفها على الإنترنت. لا يوجد فريق أو تاريخ أو ورشة أو قائمة عملاء لنرويها، لذلك لم نختلق شيئًا منها. صور المنتجات والخامات ومخطِّط الغرف مولَّدة حاسوبيًا من نماذج الموقع ثلاثية الأبعاد. أما بعض الصور التحريرية (صورة افتتاح الصفحة الرئيسية، وصورتا أجواء في «معرض الغرف»، وصورتان توضيحيتان في «المدوّنة») فهي تصوّرات مولَّدة بالذكاء الاصطناعي وموسومة حيث تظهر: ليست صورًا فوتوغرافية، ولا تمثيلًا دقيقًا لهذه القطع، ولا مشاريع حقيقية.",
       },
     ],
   },
@@ -142,6 +142,8 @@ export interface LookbookEntry {
   query: string;
   pieces: string[];
   alt: L10n;
+  /** optional AI-generated mood image; shown separately and labelled, never in place of the CGI room */
+  concept?: { image: string; alt: L10n; caption: L10n };
 }
 
 export const LOOKBOOK: LookbookEntry[] = [
@@ -189,6 +191,17 @@ export const LOOKBOOK: LookbookEntry[] = [
       en: "Gallery Apartment in morning light: charcoal two-seat sofa, walnut low table and a sage striped rug on pale terrazzo.",
       ar: "شقة المعرض في ضوء الصباح: كنبة بمقعدين بلون الفحم وطاولة منخفضة من الجوز وسجادة مخططة بلون المريمية على تيرازو فاتح.",
     },
+    concept: {
+      image: "editorial-room-gallery",
+      alt: {
+        en: "A warm, sunlit apartment: a charcoal corner sofa with a cream throw, a walnut low table, a walnut-framed lounge chair, a woven rug, an arc floor lamp, two framed abstract prints and a tall window over a hillside town.",
+        ar: "شقة دافئة مشمسة: كنبة زاوية بلون الفحم عليها غطاء كريمي، وطاولة منخفضة من الجوز، وكرسي استرخاء بإطار من الجوز، وسجادة منسوجة، ومصباح أرضي مقوّس، ولوحتان تجريديتان مؤطّرتان، ونافذة طويلة تطلّ على بلدة على تلّة.",
+      },
+      caption: {
+        en: "A mood reference for the Gallery Apartment, not the planner room: the corner sofa is not drawn to the Riwaq model, the rug, lamp and light differ from the planner scene, and the chair and table only resemble Sidra and Falaj",
+        ar: "مرجع لأجواء شقة المعرض، وليس غرفة المخطِّط: كنبة الزاوية ليست مرسومة وفق نموذج «رواق»، والسجادة والمصباح والإضاءة تختلف عن مشهد المخطِّط، والكرسي والطاولة يشبهان «سدرة» و«فلج» فقط",
+      },
+    },
   },
   {
     image: "room-majlis",
@@ -204,10 +217,21 @@ export const LOOKBOOK: LookbookEntry[] = [
       en: "Majlis Salon at evening: olive corner sofa beside a lit floor lamp, arched niches and a rust rug.",
       ar: "مجلس الضيافة مساءً: كنبة زاوية زيتونية بجانب مصباح أرضي مضاء ومشكاوات مقوّسة وسجادة صدئية.",
     },
+    concept: {
+      image: "editorial-room-majlis",
+      alt: {
+        en: "A sunlit majlis: long, low cream seating on timber bases around a square oak table with a coffee pot and cups, olive and rust cushions, lanterns, an arched niche and tall arched windows onto a garden.",
+        ar: "مجلس مشمس: جلسات كريمية طويلة ومنخفضة على قواعد خشبية حول طاولة مربعة من السنديان عليها دلّة وفناجين، ووسائد زيتونية وصدئية، وفوانيس، ومشكاة مقوّسة ونوافذ مقوّسة طويلة تطلّ على حديقة.",
+      },
+      caption: {
+        en: "A mood reference for the Majlis Salon, not the planner room: the low built-in seating, cushions, lanterns and finishes shown are not pieces or finishes in this collection",
+        ar: "مرجع لأجواء مجلس الضيافة، وليس غرفة المخطِّط: الجلسات المنخفضة المبنية والوسائد والفوانيس والتشطيبات الظاهرة ليست قطعًا أو تشطيبات من هذه المجموعة",
+      },
+    },
   },
 ];
 
-export type Block = { type: "p"; text: L10n } | { type: "h2"; text: L10n } | { type: "list"; items: L10n[] } | { type: "figure"; image: string; alt: L10n; caption: L10n } | { type: "aside"; text: L10n };
+export type Block = { type: "p"; text: L10n } | { type: "h2"; text: L10n } | { type: "list"; items: L10n[] } | { type: "figure"; image: string; alt: L10n; caption: L10n; /** AI-generated concept image, labelled as such */ ai?: boolean } | { type: "aside"; text: L10n };
 
 export interface Article {
   slug: string;
@@ -240,6 +264,19 @@ export const ARTICLES: Article[] = [
         text: {
           en: "The most common mistake with a living-room rug is choosing one that is too small. A small rug floating in the middle of the floor makes the furniture around it look as if it is backing away. The fix is rarely a different rug design; it is a different size.",
           ar: "أكثر الأخطاء شيوعًا مع سجادة غرفة المعيشة هو اختيار سجادة صغيرة جدًا. فالسجادة الصغيرة الطافية وسط الأرضية تجعل الأثاث من حولها يبدو كأنه يبتعد عنها. والحل نادرًا ما يكون تصميمًا مختلفًا للسجادة، بل مقاسًا مختلفًا.",
+        },
+      },
+      {
+        type: "figure",
+        ai: true,
+        image: "editorial-riwaq-lifestyle",
+        alt: {
+          en: "A cream textured three-seat sofa on an oak plinth, with rust and cream cushions, standing on a flat-woven rug with a dark striped border in low sunlight.",
+          ar: "كنبة بثلاثة مقاعد بقماش كريمي ذي ملمس منقوش على قاعدة من السنديان، مع وسائد صدئية وكريمية، فوق سجادة منسوجة مسطّحة بإطار مخطّط داكن في ضوء شمس منخفض.",
+        },
+        caption: {
+          en: "An illustration in the spirit of Riwaq: a three-seat sofa on a timber plinth over a bordered flat-woven rug. Fabric, proportions and rug are not exact to the Riwaq model or the Wadi rug",
+          ar: "صورة توضيحية بروح «رواق»: كنبة بثلاثة مقاعد على قاعدة خشبية فوق سجادة منسوجة مسطّحة بإطار. القماش والنِّسب والسجادة ليست مطابقة لنموذج «رواق» ولا لسجادة «وادي»",
         },
       },
       { type: "h2", text: { en: "Front feet on, back feet off", ar: "الأرجل الأمامية عليها والخلفية خارجها" } },
@@ -327,6 +364,19 @@ export const ARTICLES: Article[] = [
         text: {
           en: "Textured weaves such as bouclé, twill and herringbone hide everyday marks better than smooth fabrics, but loops and raised yarns can catch on jewellery, buckles and claws. Vacuum regularly with a soft brush, blot spills rather than rubbing them, and turn loose cushions so they wear evenly.",
           ar: "تُخفي الأنسجة ذات الملمس، كالبوكليه والتويل وعظم السمكة، علامات الاستعمال اليومي أفضل من الأقمشة الملساء، لكن الحلقات والخيوط البارزة قد تعلق بالحلي والأبازيم والمخالب. نظّفها بالمكنسة بانتظام بفرشاة ناعمة، وجفّف الانسكابات بالتربيت دون فرك، وقلّب الوسائد المنفصلة ليتوزّع الاستعمال بالتساوي.",
+        },
+      },
+      {
+        type: "figure",
+        ai: true,
+        image: "editorial-sidra-lifestyle",
+        alt: {
+          en: "An oak lounge chair with rounded, looped side frames and cream textured seat and back cushions, on a woven rug beside an olive tree in a clay pot.",
+          ar: "كرسي استرخاء من السنديان بإطارين جانبيين مستديرين على شكل حلقة ووسادتَي جلوس وظهر بقماش كريمي ذي ملمس، على سجادة منسوجة بجانب شجرة زيتون في جرّة فخارية.",
+        },
+        caption: {
+          en: "An illustration in the spirit of Sidra: looped oak sides and loose cushions in a looped weave. Timber tone and fabric are not matched to a catalogue finish",
+          ar: "صورة توضيحية بروح «سدرة»: جانبان من السنديان على شكل حلقة ووسائد منفصلة بنسيج حلقي. لون الخشب والقماش غير مطابقين لأي تشطيب في الكتالوج",
         },
       },
       {

@@ -1,6 +1,6 @@
 # Sahn Atelier — furniture & interiors studio (IYC concept demo)
 
-> **IYC concept demo.** Sahn Atelier is a fictional studio. All products, materials, dimensions and images are synthetic and illustrative. Every image is CGI rendered from this repository's own 3D models — none is a photograph. No prices, stock, transactions or form submissions exist; inquiry links go only to <https://iyc.global/>.
+> **IYC concept demo.** Sahn Atelier is a fictional studio. All products, materials, dimensions and images are synthetic and illustrative. Product, material and room-planner images are CGI rendered from this repository's own 3D models. Five editorial images (home hero, two lookbook mood images, two journal illustrations) are owner-supplied AI-generated concepts, labelled “AI concept” where they appear. None is a photograph. No prices, stock, transactions or form submissions exist; inquiry links go only to <https://iyc.global/>.
 >
 > **عرض مفاهيمي من IYC.** «أتيليه صحن» استوديو خيالي، وجميع البيانات والصور تجريبية وتوضيحية ومولَّدة حاسوبيًا.
 
@@ -76,6 +76,7 @@ pnpm gen:renders    # re-render the CGI stills into renders-raw/ (git-ignored) a
 
 ```bash
 pnpm gen:media      # encode renders-raw/ into public/media (AVIF/WebP/JPEG) + src/lib/media-manifest.json
+node scripts/encode-editorial.mjs   # AI editorial concepts: hash-checked PNGs in editorial-raw/ → public/media/editorial-*
 ```
 
 ```bash
@@ -116,7 +117,7 @@ src/three/            three.js engine: room architecture, furniture models, scen
 src/components/       header/footer, product views, catalogue, library, shortlist, planner UI, plan, fallback
 scripts/              static server, still renderer, screenshots, measurements
 tests/                Playwright suites
-public/media/         responsive CGI stills (AVIF/WebP/JPEG) listed in src/lib/media-manifest.json
+public/media/         responsive CGI stills and editorial-* AI concept images (AVIF/WebP/JPEG) listed in src/lib/media-manifest.json
 docs/                 DESIGN.md, REPORT.md, IMAGE_BRIEFS.md, RENDER_NOTES.md, screenshots/
 ```
 
