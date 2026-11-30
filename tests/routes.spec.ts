@@ -20,9 +20,10 @@ const NAV = ["collection", "planner", "materials", "lookbook", "design-service",
 /** Scroll through the page so lazy images load, then assert every <img> decoded. */
 async function assertImagesLoaded(page: Page) {
   await page.evaluate(async () => {
-    for (let y = 0; y < document.body.scrollHeight; y += 600) {
-      window.scrollTo(0, y);
-      await new Promise((r) => setTimeout(r, 40));
+    // bring each image into view in turn so native lazy loading starts for all of them
+    for (const img of [...document.images]) {
+      img.scrollIntoView({ block: "center" });
+      await new Promise((r) => setTimeout(r, 120));
     }
     window.scrollTo(0, 0);
   });

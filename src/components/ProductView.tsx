@@ -77,7 +77,7 @@ export function ProductView({ p, locale }: { p: Product; locale: Locale }) {
   return (
     <div className="pdp">
       <div className="pdp-gallery">
-        <figure className="pdp-main">
+        <figure className={`pdp-main${img === 0 && p.piece && ["sofa", "table", "rug"].includes(p.piece) ? " wide" : ""}`}>
           <Media key={cur.name} name={cur.name} alt={cur.alt} sizes="(max-width: 960px) 100vw, 58vw" priority={img === 0} testid="pdp-image" />
           <figcaption className="caption">
             <span className="tag">CGI</span>
