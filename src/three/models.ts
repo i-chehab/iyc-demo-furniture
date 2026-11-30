@@ -89,24 +89,254 @@ function contactShadow(mats: Mats, w: number, d: number, x = 0, z = 0, strength 
   return m;
 }
 
-/* ------------------------------ Sofa ------------------------------ */
+/** Position a bottom-origin group (cm). */
+function place(o: THREE.Object3D, x: number, yBottom: number, z: number) {
+  o.position.set(x * M, yBottom * M, z * M);
+  return o;
+}
 
-function seatCushion(mats: Mats, w: number, d: number) {
-  const g = new THREE.Group();
-  const c = rbox(w, 15, d, 5.5, mats.fabric, FABRIC_TILE);
-  at(c, 0, 0, 0, 15);
-  const welt = rbox(w + 0.5, 0.7, d + 0.5, 0.35, mats.welt, FABRIC_TILE);
-  at(welt, 0, 7.15, 0, 0.7);
-  g.add(c, welt);
+/* ------------------------- Upholstery geometry ------------------------- */
+
+const smoothNoise = (x: number, y: number, z: number, seed: number) =>
+  Math.sin(x * 0.21 + seed) * Math.sin(y * 0.17 + seed * 1.7) * Math.cos(z * 0.19 - seed * 0.6) +
+  0.5 * Math.sin(x * 0.47 - seed * 2.1) * Math.cos(z * 0.43 + y * 0.3 + seed);
+
+const bell = (x: number) => {
+  const k = 1 - x * x;
+  return k * k;
+};
+
+export interface SoftOpts {
+  /** axis of the two crowned faces: 0 = x, 1 = y (seat), 2 = z (back) */
+  axis?: 0 | 1 | 2;
+  crown?: number;
+  bulge?: number;
+  wobble?: number;
+  seed?: number;
+  tile?: number;
+  /** cm per interior grid segment */
+  density?: number;
+}
+
+/**
+ * Upholstered block (cm in, metres out), centred on the origin.
+ * A rounded box built from a dense, non-uniform grid so its flat faces can be
+ * shaped: the faces normal to `axis` get a soft crown that is C1-continuous
+ * with the rounded edge (so the seam line stays put), the side faces bulge a
+ * little, and a low-amplitude wobble breaks the CAD-perfect surface. Normals
+ * come from finite differences of the same surface function, so the rounded
+ * seams between grid faces stay smooth.
+ */
+export function softBoxGeometry(w: number, h: number, d: number, r: number, opts: SoftOpts = {}) {
+  const axis = opts.axis ?? 1;
+  const crown = opts.crown ?? 1.5;
+  const bulge = opts.bulge ?? 0.6;
+  const wobble = opts.wobble ?? 0.25;
+  const seed = opts.seed ?? 1;
+  const tile = opts.tile ?? FABRIC_TILE;
+  const density = opts.density ?? (DETAIL > 1 ? 6 : 8);
+  const half = [w / 2, h / 2, d / 2];
+  const rr = Math.max(0.2, Math.min(r, half[0] - 0.05, half[1] - 0.05, half[2] - 0.05));
+  const core = half.map((v) => v - rr);
+  const K = 3; // grid segments in each rounded band
+  const segs = core.map((c) => 2 * K + Math.max(2, Math.round((2 * c) / density)));
+  const e = segs.map((n) => (2 * K) / n);
+  const ab = (axis + 1) % 3;
+  const ac = (axis + 2) % 3;
+
+  const tmp = [0, 0, 0];
+  const cc = [0, 0, 0];
+  const t = [0, 0, 0];
+  /** q on the [-1, 1]³ cube surface → point on the upholstered surface (cm) */
+  const S = (q: number[], out: number[]) => {
+    for (let a = 0; a < 3; a++) {
+      const aq = Math.abs(q[a]);
+      const s = q[a] < 0 ? -1 : 1;
+      tmp[a] = aq <= 1 - e[a] ? (q[a] / (1 - e[a])) * core[a] : s * (core[a] + ((aq - (1 - e[a])) / e[a]) * rr);
+      cc[a] = Math.min(core[a], Math.max(-core[a], tmp[a]));
+      t[a] = core[a] > 0.01 ? cc[a] / core[a] : 0;
+    }
+    const dx = tmp[0] - cc[0];
+    const dy = tmp[1] - cc[1];
+    const dz = tmp[2] - cc[2];
+    const len = Math.hypot(dx, dy, dz) || 1;
+    out[0] = cc[0] + (dx / len) * rr;
+    out[1] = cc[1] + (dy / len) * rr;
+    out[2] = cc[2] + (dz / len) * rr;
+    // crown on the two faces normal to `axis`
+    out[axis] += crown * bell(t[ab]) * bell(t[ac]) * t[axis];
+    // side bulge, strongest at mid-thickness
+    const mid = bell(t[axis]);
+    out[ab] += bulge * t[ab] * mid * Math.sqrt(Math.max(0, 1 - t[ac] * t[ac] * 0.6));
+    out[ac] += bulge * t[ac] * mid * Math.sqrt(Math.max(0, 1 - t[ab] * t[ab] * 0.6));
+    if (wobble > 0) {
+      const k = wobble * smoothNoise(out[0], out[1], out[2], seed);
+      out[0] += (dx / len) * k;
+      out[1] += (dy / len) * k;
+      out[2] += (dz / len) * k;
+    }
+    return out;
+  };
+
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  const p = [0, 0, 0];
+  const pa = [0, 0, 0];
+  const pb = [0, 0, 0];
+  const pc = [0, 0, 0];
+  const pd = [0, 0, 0];
+  const q = [0, 0, 0];
+  const eps = 1e-3;
+  // six faces: normal axis f, sign s; in-face axes u = f+1, v = f+2
+  for (let f = 0; f < 3; f++) {
+    for (const s of [1, -1]) {
+      const u = (f + 1) % 3;
+      const v = (f + 2) % 3;
+      const nu = segs[u];
+      const nv = segs[v];
+      const base = positions.length / 3;
+      for (let j = 0; j <= nv; j++) {
+        for (let i = 0; i <= nu; i++) {
+          q[f] = s;
+          q[u] = -1 + (2 * i) / nu;
+          q[v] = -1 + (2 * j) / nv;
+          S(q, p);
+          positions.push(p[0] * M, p[1] * M, p[2] * M);
+          const qu = q[u];
+          q[u] = qu + eps;
+          S(q, pa);
+          q[u] = qu - eps;
+          S(q, pb);
+          q[u] = qu;
+          const qv = q[v];
+          q[v] = qv + eps;
+          S(q, pc);
+          q[v] = qv - eps;
+          S(q, pd);
+          q[v] = qv;
+          const ax = pa[0] - pb[0];
+          const ay = pa[1] - pb[1];
+          const az = pa[2] - pb[2];
+          const bx = pc[0] - pd[0];
+          const by = pc[1] - pd[1];
+          const bz = pc[2] - pd[2];
+          let nx = ay * bz - az * by;
+          let ny = az * bx - ax * bz;
+          let nz = ax * by - ay * bx;
+          const nl = Math.hypot(nx, ny, nz) || 1;
+          const sign = (f === 0 ? nx : f === 1 ? ny : nz) * s < 0 ? -1 : 1;
+          nx = (nx / nl) * sign;
+          ny = (ny / nl) * sign;
+          nz = (nz / nl) * sign;
+          normals.push(nx, ny, nz);
+          // box projection by face, metres / tile
+          const U = f === 0 ? p[2] : p[0];
+          const V = f === 1 ? p[2] : p[1];
+          uvs.push((U * M) / tile, (V * M) / tile);
+        }
+      }
+      for (let j = 0; j < nv; j++) {
+        for (let i = 0; i < nu; i++) {
+          const a = base + j * (nu + 1) + i;
+          const b = a + 1;
+          const c = a + nu + 1;
+          const d2 = c + 1;
+          if (s > 0) indices.push(a, b, d2, a, d2, c);
+          else indices.push(a, d2, b, a, c, d2);
+        }
+      }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  g.setAttribute("normal", new THREE.Float32BufferAttribute(normals, 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+  g.setIndex(indices);
   return g;
 }
 
-function backCushion(mats: Mats, w: number) {
+/** Round piping (cm in) along a rounded rectangle, centred; plane "xz" (horizontal) or "xy" (vertical). */
+function piping(mats: Mats, w: number, l: number, cornerR: number, radius: number, plane: "xz" | "xy") {
+  const cr = Math.max(0.3, Math.min(cornerR, w / 2 - 0.1, l / 2 - 0.1));
+  const hw = w / 2 - cr;
+  const hl = l / 2 - cr;
+  const path = new THREE.CurvePath<THREE.Vector3>();
+  const P = (x: number, y: number) => (plane === "xz" ? new THREE.Vector3(x * M, 0, y * M) : new THREE.Vector3(x * M, y * M, 0));
+  const corners: [number, number, number][] = [
+    [hw, hl, 0],
+    [-hw, hl, Math.PI / 2],
+    [-hw, -hl, Math.PI],
+    [hw, -hl, (3 * Math.PI) / 2],
+  ];
+  corners.forEach(([cx, cy, a0], i) => {
+    const arc: THREE.Vector3[] = [];
+    for (let k = 0; k <= 6; k++) {
+      const a = a0 + (k / 6) * (Math.PI / 2);
+      arc.push(P(cx + Math.cos(a) * cr, cy + Math.sin(a) * cr));
+    }
+    path.add(new THREE.CatmullRomCurve3(arc));
+    const [nx, ny, na] = corners[(i + 1) % 4];
+    path.add(new THREE.LineCurve3(arc[arc.length - 1], P(nx + Math.cos(na) * cr, ny + Math.sin(na) * cr)));
+  });
+  const g = new THREE.TubeGeometry(path, DETAIL > 1 ? 160 : 96, radius * M, DETAIL > 1 ? 6 : 5, true);
+  boxUV(g, FABRIC_TILE);
+  const m = mesh(g, mats.welt);
+  m.castShadow = false;
+  return m;
+}
+
+let cushionSeed = 1;
+
+/** Geometry detail: 1 = interactive planner, 2 = still renders (denser upholstery and piping). */
+let DETAIL = 1;
+export function setModelDetail(level: 1 | 2) {
+  DETAIL = level;
+}
+
+function softMesh(mats: Mats, w: number, h: number, d: number, r: number, opts: SoftOpts) {
+  return mesh(softBoxGeometry(w, h, d, r, { seed: (cushionSeed++ % 17) * 1.37, ...opts }), mats.fabric);
+}
+
+/* ------------------------------ Sofa ------------------------------ */
+
+/** Box seat cushion with piping on the top and bottom seams; origin at its bottom centre. */
+function seatCushion(mats: Mats, w: number, d: number, h = 15, crown = 2.2) {
   const g = new THREE.Group();
-  const c = rbox(w, 38, 20, 7, mats.fabric, FABRIC_TILE);
-  c.position.set(0, 0, 0);
-  const welt = rbox(w + 0.5, 38.5, 0.7, 0.35, mats.welt, FABRIC_TILE);
-  g.add(c, welt);
+  const r = 3.2;
+  const c = softMesh(mats, w, h, d, r, { axis: 1, crown, bulge: 0.9, wobble: 0.22 });
+  c.position.y = (h / 2) * M;
+  g.add(c);
+  const k = r * (1 - Math.SQRT1_2);
+  for (const y of [h - k, k]) {
+    const p = piping(mats, w - 2 * k + 0.6, d - 2 * k + 0.6, r * Math.SQRT1_2, 0.42, "xz");
+    p.position.y = y * M;
+    g.add(p);
+  }
+  return g;
+}
+
+/** Back cushion, thickness along z; origin at its centre. */
+function backCushion(mats: Mats, w: number, h = 38, th = 20, crown = 2.6) {
+  const g = new THREE.Group();
+  const r = 4;
+  g.add(softMesh(mats, w, h, th, r, { axis: 2, crown, bulge: 1.1, wobble: 0.3 }));
+  const k = r * (1 - Math.SQRT1_2);
+  for (const z of [th / 2 - k, -th / 2 + k]) {
+    const p = piping(mats, w - 2 * k + 0.6, h - 2 * k + 0.6, r * Math.SQRT1_2, 0.42, "xy");
+    p.position.z = z * M;
+    g.add(p);
+  }
+  return g;
+}
+
+/** Upholstered frame part (arms, base, back frame), bottom-centre origin. */
+function upholstered(mats: Mats, w: number, h: number, d: number, r: number, axis: 0 | 1 | 2 = 1, crown = 0.7) {
+  const m = softMesh(mats, w, h, d, r, { axis, crown, bulge: 0.35, wobble: 0.15 });
+  m.position.y = (h / 2) * M;
+  const g = new THREE.Group();
+  g.add(m);
   return g;
 }
 
@@ -123,18 +353,18 @@ export function buildSofa(mats: Mats, layout: LayoutId) {
   // recessed timber plinth
   g.add(at(rbox(W - 14, 8, runD - 16, 1.2, mats.wood, WOOD_TILE), 0, 0, runZ, 8));
   // upholstered base
-  g.add(at(rbox(W, 20, runD, 3, mats.fabric, FABRIC_TILE), 0, 8, runZ, 20));
+  g.add(place(upholstered(mats, W, 20, runD, 3.5), 0, 8, runZ));
   if (corner) {
     const cw = SOFA_SEAT_W + SOFA_ARM_W;
     const cd = D - runD;
     const cx = W / 2 - cw / 2;
     const cz = D / 2 - cd / 2;
     g.add(at(rbox(cw - 14, 8, cd + 8, 1.2, mats.wood, WOOD_TILE), cx + 1, 0, cz - 4, 8));
-    g.add(at(rbox(cw, 20, cd + 6, 3, mats.fabric, FABRIC_TILE), cx, 8, cz - 3, 20));
+    g.add(place(upholstered(mats, cw, 20, cd + 6, 3.5), cx, 8, cz - 3));
   }
 
   // back frame between arms
-  g.add(at(rbox(W - SOFA_ARM_W * 2 + 2, 34, 16, 3, mats.fabric, FABRIC_TILE), 0, 28, back + 8, 34));
+  g.add(place(upholstered(mats, W - SOFA_ARM_W * 2 + 2, 34, 16, 4, 2, 0.8), 0, 28, back + 8));
 
   // seat + back cushions
   for (let i = 0; i < seats; i++) {
@@ -152,10 +382,8 @@ export function buildSofa(mats: Mats, layout: LayoutId) {
 
   // arms
   const armH = 52;
-  const leftArm = rbox(SOFA_ARM_W, armH, runD, 4, mats.fabric, FABRIC_TILE);
-  g.add(at(leftArm, -W / 2 + SOFA_ARM_W / 2, 8, runZ, armH));
-  const rightArm = rbox(SOFA_ARM_W, armH, D, 4, mats.fabric, FABRIC_TILE);
-  g.add(at(rightArm, W / 2 - SOFA_ARM_W / 2, 8, 0, armH));
+  g.add(place(upholstered(mats, SOFA_ARM_W, armH, runD, 5, 1, 1.1), -W / 2 + SOFA_ARM_W / 2, 8, runZ));
+  g.add(place(upholstered(mats, SOFA_ARM_W, armH, D, 5, 1, 1.1), W / 2 - SOFA_ARM_W / 2, 8, 0));
   // contact shadows
   g.add(contactShadow(mats, W + 14, runD + 16, 0, runZ));
   if (corner) g.add(contactShadow(mats, SOFA_SEAT_W + SOFA_ARM_W + 14, D - runD + 10, W / 2 - (SOFA_SEAT_W + SOFA_ARM_W) / 2, D / 2 - (D - runD) / 2, 0.9));
@@ -221,6 +449,7 @@ export function buildTable(mats: Mats) {
   b2.rotation.y = -0.1;
   const v = vessel(mats, 24, 9);
   v.position.set(26 * M, yTop * M, -6 * M);
+  for (const o of [b1, b2, v]) o.userData.prop = true;
   g.add(b1, b2, v);
   g.add(contactShadow(mats, w + 16, d + 16));
   return g;
@@ -271,20 +500,12 @@ export function buildChair(mats: Mats) {
   g.add(at(rbox(inner + 1, 5, 5, 1, mats.wood, WOOD_TILE), 0, 15, half - 12, 5));
   g.add(at(rbox(inner + 1, 5, 5, 1, mats.wood, WOOD_TILE), 0, 15, -half + 14, 5));
 
-  const seat = new THREE.Group();
-  const sc = rbox(inner - 1, 13, 64, 5, mats.fabric, FABRIC_TILE);
-  at(sc, 0, 0, 0, 13);
-  const sw = rbox(inner - 0.5, 0.7, 64.5, 0.35, mats.welt, FABRIC_TILE);
-  at(sw, 0, 6.15, 0, 0.7);
-  seat.add(sc, sw);
+  const seat = seatCushion(mats, inner - 1, 64, 13, 1.8);
   seat.position.set(0, 20 * M, 5 * M);
   seat.rotation.x = -0.06;
   g.add(seat);
 
-  const back = new THREE.Group();
-  const bc = rbox(inner - 1.5, 44, 13, 6, mats.fabric, FABRIC_TILE);
-  const bw = rbox(inner - 1, 44.5, 0.7, 0.35, mats.welt, FABRIC_TILE);
-  back.add(bc, bw);
+  const back = backCushion(mats, inner - 1.5, 44, 13, 1.8);
   back.position.set(0, 50 * M, -24 * M);
   back.rotation.x = -0.3;
   g.add(back);
