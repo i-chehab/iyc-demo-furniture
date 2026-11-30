@@ -158,39 +158,86 @@ export function aoTexture() {
 
 /** Original abstract composition for the framed panel (arches & sun). */
 export function artCanvas(seed: number, palette: string[]) {
+  // An original abstract: limewash ground, a brushy arch in layered translucent washes,
+  // an umber horizon band and a single graphite line. Painted with many low-alpha strokes
+  // so edges stay soft, like pigment on rag paper.
+  const W = 800;
+  const H = 1040;
   const c = document.createElement("canvas");
-  c.width = 400;
-  c.height = 520;
+  c.width = W;
+  c.height = H;
   const ctx = c.getContext("2d")!;
   const rand = rng(seed);
   ctx.fillStyle = palette[0];
-  ctx.fillRect(0, 0, 400, 520);
-  // plaster mottling
-  for (let i = 0; i < 900; i++) {
-    ctx.fillStyle = `rgba(255,255,255,${rand() * 0.05})`;
+  ctx.fillRect(0, 0, W, H);
+  // paper mottling + fibres
+  for (let i = 0; i < 2600; i++) {
+    ctx.fillStyle = `rgba(${rand() > 0.5 ? "255,255,255" : "120,100,80"},${rand() * 0.035})`;
     ctx.beginPath();
-    ctx.arc(rand() * 400, rand() * 520, 4 + rand() * 26, 0, Math.PI * 2);
+    ctx.arc(rand() * W, rand() * H, 6 + rand() * 50, 0, Math.PI * 2);
     ctx.fill();
   }
-  ctx.fillStyle = palette[1];
+  const wash = (path: (x: (v: number) => number, y: (v: number) => number) => void, color: string, layers: number, jitter: number) => {
+    for (let l = 0; l < layers; l++) {
+      const dx = (rand() - 0.5) * jitter;
+      const dy = (rand() - 0.5) * jitter;
+      ctx.save();
+      ctx.globalAlpha = 0.07 + rand() * 0.05;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      path((v) => v + dx + (rand() - 0.5) * jitter * 0.4, (v) => v + dy + (rand() - 0.5) * jitter * 0.4);
+      ctx.fill();
+      ctx.restore();
+    }
+  };
+  // arch
+  wash(
+    (x, y) => {
+      ctx.moveTo(x(170), y(900));
+      ctx.lineTo(x(170), y(520));
+      ctx.bezierCurveTo(x(170), y(300), x(630), y(300), x(630), y(520));
+      ctx.lineTo(x(630), y(900));
+      ctx.closePath();
+    },
+    palette[1],
+    26,
+    26,
+  );
+  // low sun
+  wash(
+    (x, y) => {
+      ctx.ellipse(x(500), y(360), 80, 80, 0, 0, Math.PI * 2);
+    },
+    palette[2],
+    20,
+    18,
+  );
+  // horizon band
+  wash(
+    (x, y) => {
+      ctx.rect(x(150), y(760), 500, 150);
+    },
+    palette[3],
+    24,
+    16,
+  );
+  // dry-brush texture over everything
+  for (let i = 0; i < 1400; i++) {
+    const y = rand() * H;
+    const x = rand() * W;
+    ctx.strokeStyle = `rgba(250,244,234,${rand() * 0.09})`;
+    ctx.lineWidth = 1 + rand() * 3;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + 30 + rand() * 90, y + (rand() - 0.5) * 6);
+    ctx.stroke();
+  }
+  // graphite line
+  ctx.strokeStyle = "rgba(40,34,30,0.55)";
+  ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(70, 470);
-  ctx.lineTo(70, 250);
-  ctx.arc(200, 250, 130, Math.PI, 0);
-  ctx.lineTo(330, 470);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = palette[2];
-  ctx.beginPath();
-  ctx.arc(255, 175, 46, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = palette[3];
-  ctx.fillRect(70, 382, 260, 88);
-  ctx.strokeStyle = palette[3];
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(40, 470);
-  ctx.lineTo(360, 470);
+  ctx.moveTo(110, 930);
+  for (let x = 110; x <= 690; x += 20) ctx.lineTo(x, 930 + (rand() - 0.5) * 1.5);
   ctx.stroke();
   return c;
 }
@@ -332,7 +379,50 @@ export function buildRoom(p: Preset, mats: RoomMats, mats2: Mats) {
   const ceil = new THREE.Mesh(new THREE.BoxGeometry((W + WALL_T * 2) * M, 0.1, (D + WALL_T * 2) * M), mats.hidden);
   ceil.position.y = H * M + 0.05;
   ceil.castShadow = true;
+  ceil.layers.set(1); // shadow camera only (see scene.ts)
+  ceil.userData.ceiling = true;
   root.add(ceil);
 
   return { root, walls, decor };
+}
+
+/**
+ * Seamless photographic cyclorama for packshots: a floor that sweeps up into a
+ * back wall through a large radius, so there is no visible horizon line.
+ * Metres; the curve starts behind the origin.
+ */
+export function cycloramaGeometry(width = 24, start = -2.6, radius = 2.4, height = 8, front = 12) {
+  const prof: [number, number][] = [];
+  const nFloor = 24;
+  for (let i = 0; i <= nFloor; i++) prof.push([front + ((start - front) * i) / nFloor, 0]);
+  const nArc = 40;
+  for (let i = 1; i <= nArc; i++) {
+    const a = (i / nArc) * (Math.PI / 2);
+    prof.push([start - Math.sin(a) * radius, radius - Math.cos(a) * radius]);
+  }
+  const nWall = 16;
+  for (let i = 1; i <= nWall; i++) prof.push([start - radius, radius + ((height - radius) * i) / nWall]);
+  const cols = 8;
+  const pos: number[] = [];
+  const idx: number[] = [];
+  for (let r = 0; r < prof.length; r++) {
+    for (let c = 0; c <= cols; c++) pos.push(-width / 2 + (width * c) / cols, prof[r][1], prof[r][0]);
+  }
+  for (let r = 0; r < prof.length - 1; r++) {
+    for (let c = 0; c < cols; c++) {
+      const a = r * (cols + 1) + c;
+      const b = a + cols + 1;
+      idx.push(a, a + 1, b, a + 1, b + 1, b);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  // make sure the surface faces the subject (+y on the floor)
+  if (g.attributes.normal.getY(0) < 0) {
+    g.setIndex(idx.map((_, i) => idx[i - (i % 3) + (2 - (i % 3))]));
+    g.computeVertexNormals();
+  }
+  return g;
 }

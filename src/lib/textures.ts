@@ -74,38 +74,53 @@ export interface TexturePair {
 
 /* ---------------- Fabric ---------------- */
 
-function weaveHeight(weave: Weave, px: number, py: number, cell: number, seed: number): number {
-  const i = Math.floor(px / cell);
-  const j = Math.floor(py / cell);
-  const fx = (px % cell) / cell;
-  const fy = (py % cell) / cell;
-  let warpOnTop: boolean;
+/** Which yarn is on top at thread crossing (i, j) for each weave. */
+function warpUp(weave: Weave, i: number, j: number) {
   switch (weave) {
     case "linen":
-      warpOnTop = (i + j) % 2 === 0;
-      break;
+      return (i + j) % 2 === 0;
     case "twill":
-      warpOnTop = ((i + j) % 4 + 4) % 4 < 2;
-      break;
+      return (((i + j) % 4) + 4) % 4 < 2;
     case "basket":
-      warpOnTop = (Math.floor(i / 2) + Math.floor(j / 2)) % 2 === 0;
-      break;
+      return (Math.floor(i / 2) + Math.floor(j / 2)) % 2 === 0;
     case "herringbone": {
-      const band = Math.floor(i / 6) % 2;
+      const band = Math.floor(i / 8) % 2;
       const s = band ? i + j : i - j;
-      warpOnTop = ((s % 4) + 4) % 4 < 2;
-      break;
+      return ((s % 4) + 4) % 4 < 2;
     }
     default:
-      warpOnTop = (i + j) % 2 === 0;
+      return (i + j) % 2 === 0;
   }
-  // thread cross-section profile
-  const across = warpOnTop ? fx : fy;
-  const along = warpOnTop ? fy : fx;
-  const profile = Math.sin(Math.PI * across);
-  const dip = 0.82 + 0.18 * Math.sin(Math.PI * along);
-  const slub = 0.85 + 0.3 * hash2(warpOnTop ? i : j, 7, seed);
-  return Math.max(0, profile * dip * slub);
+}
+
+/**
+ * Woven yarn at pixel (px, py): height 0..1 and a per-yarn tone multiplier.
+ * Yarns are slightly irregular (slub, width wobble) and each carries its own
+ * dye variation, which is what makes real upholstery read as "heathered".
+ */
+function weaveSample(weave: Weave, px: number, py: number, cell: number, size: number, seed: number) {
+  const n = Math.round(size / cell); // threads across the tile (keeps it tileable)
+  const c = size / n;
+  const i = Math.floor(px / c);
+  const j = Math.floor(py / c);
+  const fx = (px - i * c) / c;
+  const fy = (py - j * c) / c;
+  const up = warpUp(weave, i, j);
+  const across = up ? fx : fy;
+  const along = up ? fy : fx;
+  const yarn = up ? i : j; // index of the yarn on top
+  const pos = (up ? py : px) / size; // position along that yarn, 0..1
+  // width wobble and slub along the yarn
+  const slub = fbm(pos, (yarn % n) / n, 6, 2, seed + (up ? 3 : 7));
+  const width = 0.78 + 0.22 * slub;
+  const x = (across - 0.5) / (0.5 * width);
+  const profile = Math.abs(x) >= 1 ? 0 : Math.sqrt(1 - x * x);
+  const dip = 0.72 + 0.28 * Math.sin(Math.PI * along);
+  // twist: fine diagonal fibre lines on the yarn surface
+  const twist = 0.9 + 0.1 * Math.sin((along * 5 + across * 2.5) * Math.PI * 2);
+  const h = Math.max(0, profile * dip);
+  const tone = (0.92 + 0.16 * hash2(yarn % n, up ? 1 : 2, seed)) * (0.94 + 0.12 * slub) * twist;
+  return { h, tone, gap: profile === 0 };
 }
 
 export function fabricTexture(f: Fabric, size = 512): TexturePair {
@@ -115,47 +130,58 @@ export function fabricTexture(f: Fabric, size = 512): TexturePair {
   const bctx = bump.getContext("2d")!;
   const [r, g, b] = hexToRgb(f.color);
   const seed = f.id.length * 131 + f.color.charCodeAt(2);
+  const s = size / 512; // keep physical scale constant at any resolution
 
   if (f.weave === "boucle") {
-    // Loops: many small overlapping rings, wrapped so the tile repeats.
-    cctx.fillStyle = f.color;
+    // Loops: many small overlapping curls, each lit from the top-left, wrapped so the tile repeats.
+    cctx.fillStyle = `rgb(${clamp255(r * 0.82)},${clamp255(g * 0.82)},${clamp255(b * 0.82)})`;
     cctx.fillRect(0, 0, size, size);
-    bctx.fillStyle = "#6a6a6a";
+    bctx.fillStyle = "#505050";
     bctx.fillRect(0, 0, size, size);
     const rand = rng(seed);
-    const n = Math.round(size * size * 0.028);
+    const n = Math.round(size * size * 0.034);
     for (let k = 0; k < n; k++) {
       const x = rand() * size;
       const y = rand() * size;
-      const rad = 1.6 + rand() * 2.6;
+      const rad = (1.4 + rand() * 2.8) * s;
       const light = rand();
-      const lw = 0.9 + rand() * 1.1;
+      const lw = (0.8 + rand() * 1.1) * s;
+      const a0 = rand() * Math.PI * 2;
+      const sweep = Math.PI * (1.3 + rand() * 0.7); // open curls, not perfect rings
       for (const ox of [-size, 0, size]) {
         for (const oy of [-size, 0, size]) {
           const cx = x + ox;
           const cy = y + oy;
-          if (cx < -8 || cy < -8 || cx > size + 8 || cy > size + 8) continue;
-          const t = 0.78 + light * 0.36;
+          if (cx < -10 * s || cy < -10 * s || cx > size + 10 * s || cy > size + 10 * s) continue;
+          // shadow side
+          const t0 = 0.7 + light * 0.25;
+          cctx.strokeStyle = `rgb(${clamp255(r * t0)},${clamp255(g * t0)},${clamp255(b * t0 * 0.98)})`;
+          cctx.lineWidth = lw * 1.25;
+          cctx.beginPath();
+          cctx.arc(cx + 0.5 * s, cy + 0.6 * s, rad, a0, a0 + sweep);
+          cctx.stroke();
+          // lit side
+          const t = 0.88 + light * 0.3;
           cctx.strokeStyle = `rgb(${clamp255(r * t)},${clamp255(g * t)},${clamp255(b * t * 0.99)})`;
           cctx.lineWidth = lw;
           cctx.beginPath();
-          cctx.arc(cx, cy, rad, 0, Math.PI * 2);
+          cctx.arc(cx, cy, rad, a0, a0 + sweep);
           cctx.stroke();
-          const gv = Math.round(110 + light * 140);
+          const gv = Math.round(120 + light * 135);
           bctx.strokeStyle = `rgb(${gv},${gv},${gv})`;
-          bctx.lineWidth = lw;
+          bctx.lineWidth = lw * 1.1;
           bctx.beginPath();
-          bctx.arc(cx, cy, rad, 0, Math.PI * 2);
+          bctx.arc(cx, cy, rad, a0, a0 + sweep);
           bctx.stroke();
         }
       }
     }
-    // gentle large-scale tonal variation
+    // gentle large-scale tonal variation and fibre noise
     const id = cctx.getImageData(0, 0, size, size);
     for (let y = 0; y < size; y++) {
       for (let x = 0; x < size; x++) {
         const o = (y * size + x) * 4;
-        const n2 = 0.95 + 0.1 * fbm(x / size, y / size, 3, 3, seed);
+        const n2 = 0.95 + 0.1 * fbm(x / size, y / size, 3, 3, seed) + (hash2(x, y, seed) - 0.5) * 0.04;
         id.data[o] = clamp255(id.data[o] * n2);
         id.data[o + 1] = clamp255(id.data[o + 1] * n2);
         id.data[o + 2] = clamp255(id.data[o + 2] * n2);
@@ -165,21 +191,22 @@ export function fabricTexture(f: Fabric, size = 512): TexturePair {
     return { color, bump };
   }
 
-  const cell = f.weave === "basket" ? 6 : f.weave === "linen" ? 5 : 6;
+  const cell = (f.weave === "basket" ? 7 : f.weave === "linen" ? 5.5 : 6) * s;
   const cimg = cctx.createImageData(size, size);
   const bimg = bctx.createImageData(size, size);
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
-      const h = weaveHeight(f.weave, x, y, cell, seed);
-      const tone = 0.93 + 0.12 * fbm(x / size, y / size, 4, 3, seed);
-      const grainy = (hash2(x, y, seed) - 0.5) * 0.06;
-      const k = (0.68 + 0.42 * h) * tone + grainy;
+      const w = weaveSample(f.weave, x, y, cell, size, seed);
+      const cloud = 0.975 + 0.05 * fbm(x / size, y / size, 4, 3, seed);
+      const fuzz = (hash2(x, y, seed) - 0.5) * 0.07;
+      // gaps between yarns read as shadow, crowns catch light
+      const k = (w.gap ? 0.5 : (0.62 + 0.45 * w.h) * w.tone) * cloud + fuzz;
       const o = (y * size + x) * 4;
       cimg.data[o] = clamp255(r * k);
       cimg.data[o + 1] = clamp255(g * k);
       cimg.data[o + 2] = clamp255(b * k);
       cimg.data[o + 3] = 255;
-      const bv = clamp255(255 * h);
+      const bv = clamp255(30 + 225 * w.h + fuzz * 200);
       bimg.data[o] = bv;
       bimg.data[o + 1] = bv;
       bimg.data[o + 2] = bv;
@@ -212,6 +239,26 @@ function aniso(u: number, v: number, fu: number, fv: number, seed: number) {
   return a + (b - a) * uu + (c - a) * vv + (a - b - c + d) * uu * vv;
 }
 
+const smooth = (a: number, b: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
+/** Species character: ring count across the tile, pore style, streaks, flecks. */
+const WOOD_CHAR: Record<string, { rings: number; pores: number; poreTone: number; streak: number; fleck: number; hue: [number, number, number]; late: number; desat: number }> = {
+  oak: { rings: 30, pores: 0.7, poreTone: -1, streak: 0.06, fleck: 0.35, hue: [0.98, 0.98, 0.97], late: 0.42, desat: 0.18 },
+  smoked: { rings: 28, pores: 0.6, poreTone: -1, streak: 0.08, fleck: 0.25, hue: [1.0, 0.98, 0.96], late: 0.45, desat: 0.12 },
+  walnut: { rings: 20, pores: 0.4, poreTone: -1, streak: 0.35, fleck: 0, hue: [1.0, 0.97, 1.0], late: 0.55, desat: 0 },
+  ash: { rings: 22, pores: 0.7, poreTone: 1, streak: 0.04, fleck: 0, hue: [1, 1, 1], late: 0.5, desat: 0 },
+};
+
+/**
+ * Straight-grained timber. Grain runs along u. Each growth ring is drawn as a
+ * gradual earlywood→latewood band with a sharp boundary (not symmetric
+ * stripes or contour rings), ring spacing drifts across the board, the tile is
+ * split into boards with their own tone, and species add pores, mineral
+ * streaks (walnut) or ray flecks (oak).
+ */
 export function woodTexture(w: Wood, size = 512, seed = 11): TexturePair {
   const color = makeCanvas(size);
   const bump = makeCanvas(size);
@@ -219,25 +266,47 @@ export function woodTexture(w: Wood, size = 512, seed = 11): TexturePair {
   const bctx = bump.getContext("2d")!;
   const base = hexToRgb(w.color);
   const grain = hexToRgb(w.grain);
+  const ch = WOOD_CHAR[w.id] ?? WOOD_CHAR.oak;
   const cimg = cctx.createImageData(size, size);
   const bimg = bctx.createImageData(size, size);
+  const boards = 3;
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const u = x / size;
       const v = y / size;
-      // grain runs along u; gentle, long waves give a straight-sawn figure
-      const warp = aniso(u, v, 2, 3, seed) * 0.9 + aniso(u, v, 5, 7, seed + 3) * 0.25;
-      const ring = (v * 18 + warp * 1.6) % 1;
-      const late = Math.pow(Math.abs(Math.sin(ring * Math.PI)), 14);
-      // fine fibres and pores stretched along the grain
-      const fibre = aniso(u, v, 6, 160, seed + 9);
-      const pore = aniso(u, v, 48, 256, seed + 13) > 0.82 ? 1 : 0;
-      const tone = aniso(u, v, 1, 4, seed + 21);
-      const t = Math.min(1, late * 0.55 + (fibre - 0.5) * 0.28 + pore * 0.22 + (tone - 0.5) * 0.2 + 0.12);
+      const board = Math.floor(v * boards);
+      const bseed = seed + board * 31;
+      // slow drift of the ring lines along the grain (straight-sawn, gently wavy)
+      const warp = (aniso(u, v, 2, 3, bseed) - 0.5) * 1.4 + (aniso(u, v, 5, 6, bseed + 3) - 0.5) * 0.35;
+      // ring density varies across the board
+      const dens = 0.8 + 0.4 * aniso(0, v, 1, 5, bseed + 5);
+      const phase = v * ch.rings * dens + warp;
+      const f = phase - Math.floor(phase);
+      const ringId = Math.floor(phase);
+      // earlywood light → latewood dark, sharp return at the boundary
+      const late = smooth(0.45, 0.92, f) * (1 - smooth(0.95, 1, f)) * (0.7 + 0.5 * hash2(ringId, board, bseed));
+      const fibre = aniso(u, v, 8, 220, bseed + 9);
+      // pores: short dark dashes along the grain, denser in earlywood (ring-porous oak/ash)
+      const poreN = aniso(u, v, 150, 900, bseed + 13);
+      const pore = poreN > 1 - ch.pores * 0.22 * (1.4 - late) ? 1 : 0;
+      const tone = (aniso(u, v, 1, 3, bseed + 21) - 0.5) * 0.25 + (hash2(board, 1, seed) - 0.5) * 0.12;
+      const streak = ch.streak * smooth(0.55, 0.85, aniso(u, v, 2, 9, bseed + 41));
+      // oak ray flecks: tiny lighter lenses across the grain
+      const fleck = ch.fleck > 0 && aniso(u, v, 60, 40, bseed + 55) > 0.9 ? ch.fleck : 0;
+      let t = late * ch.late + (fibre - 0.5) * 0.26 + tone + streak + 0.1 - fleck * 0.4;
+      if (ch.poreTone < 0) t += pore * 0.28;
+      t = Math.min(1.15, Math.max(-0.2, t));
       const o = (y * size + x) * 4;
-      for (let k = 0; k < 3; k++) cimg.data[o + k] = clamp255(base[k] + (grain[k] - base[k]) * Math.max(0, t));
+      const rgb = [0, 0, 0];
+      for (let k = 0; k < 3; k++) {
+        let c = base[k] + (grain[k] - base[k]) * t;
+        if (ch.poreTone > 0 && pore) c = c * 0.75 + 70 * 0.25; // ebonised: open pores read greyer
+        rgb[k] = c * ch.hue[k];
+      }
+      const lum = rgb[0] * 0.3 + rgb[1] * 0.55 + rgb[2] * 0.15;
+      for (let k = 0; k < 3; k++) cimg.data[o + k] = clamp255(rgb[k] + (lum - rgb[k]) * ch.desat);
       cimg.data[o + 3] = 255;
-      const bv = clamp255(190 - late * 60 - pore * 70 - fibre * 30);
+      const bv = clamp255(185 - late * 45 - pore * 95 - (fibre - 0.5) * 50 + fleck * 30);
       bimg.data[o] = bimg.data[o + 1] = bimg.data[o + 2] = bv;
       bimg.data[o + 3] = 255;
     }
@@ -413,11 +482,13 @@ export function rugTexture(p: RugPalette, w = 1024, h = 700): TexturePair {
       else if (dEdge > bw * 0.62 && dEdge < bw * 0.7) rgb = border;
       if (p.id === "sage" && dEdge > bw && Math.floor((x / w) * 18) % 3 === 0) rgb = accent;
       if (p.id === "rust" && dEdge > bw && (Math.abs(y - h / 2) < 2 || Math.abs(y - h * 0.3) < 1 || Math.abs(y - h * 0.7) < 1)) rgb = border;
-      if (p.id === "oat" && dEdge > bw && Math.floor(y / 3) % 2 === 0 && fbm(x / w, y / h, 8, 2, 4) > 0.62) rgb = accent;
+      // oat: undyed wool with fine pick-and-pick bands and soft abrash (natural yarn-lot variation)
+      if (p.id === "oat" && dEdge > bw && (Math.floor((y / h) * 140) % 7 === 0 || hash2(x >> 1, Math.floor((y / h) * 280), 6) > 0.86)) rgb = accent;
       const row = Math.sin((y / 2.2) * Math.PI) * 0.5 + 0.5;
       const knot = Math.sin((x / 2.2 + (Math.floor(y / 2.2) % 2) * 0.5) * Math.PI) * 0.5 + 0.5;
       const hgt = row * 0.6 + knot * 0.4;
-      const tone = 0.9 + 0.12 * fbm(x / w, y / h, 5, 3, 8) + (hash2(x, y, 3) - 0.5) * 0.05;
+      const abrash = p.id === "oat" ? (fbm(0.5, y / h, 3, 2, 12) - 0.5) * 0.08 : 0;
+      const tone = 0.9 + 0.12 * fbm(x / w, y / h, 5, 3, 8) + (hash2(x, y, 3) - 0.5) * 0.05 + abrash;
       const k = (0.82 + 0.22 * hgt) * tone;
       const o = (y * w + x) * 4;
       cimg.data[o] = clamp255(rgb[0] * k);

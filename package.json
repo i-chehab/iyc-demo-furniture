@@ -17,7 +17,8 @@
     "test:e2e": "playwright test --trace off",
     "gen:renders": "node scripts/render-stills.mjs",
     "gen:screens": "node scripts/screenshots.mjs",
-    "measure": "node scripts/measure.mjs"
+    "measure": "node scripts/measure.mjs",
+    "gen:media": "node scripts/encode-media.mjs"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "5.3.0",
@@ -36,6 +37,12 @@
     "@types/three": "0.187.0",
     "eslint": "9.39.5",
     "eslint-config-next": "16.4.6",
+    "sharp": "0.34.5",
     "typescript": "5.9.3"
+  },
+  "pnpm": {
+    "ignoredBuiltDependencies": [
+      "sharp"
+    ]
   }
 }
